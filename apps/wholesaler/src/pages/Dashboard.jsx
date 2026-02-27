@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { XAxis, YAxis, Tooltip, ResponsiveContainer, Area, AreaChart } from 'recharts'
+import { XAxis, YAxis, Tooltip, ResponsiveContainer, Area, AreaChart, BarChart, Bar, PieChart, Pie, Cell, Legend } from 'recharts'
 import { supabase } from '../lib/supabase'
 
 const STATUS_LABELS = { new: 'New', accepted: 'Accepted', in_production: 'In Production', shipped: 'Shipped', delivered: 'Delivered' }
@@ -122,6 +122,18 @@ export default function Dashboard() {
   const paginatedOrders = orders.slice((orderPage - 1) * PAGE_SIZE, orderPage * PAGE_SIZE)
   const totalOrderPages = Math.max(1, Math.ceil(orders.length / PAGE_SIZE))
 
+  // Summary stats for dashboard
+  const totalRevenue = orders.reduce((s, o) => s + orderAmount(o), 0)
+  const deliveredCount = orders.filter((o) => o.status === 'delivered').length
+  const ordersByStatusData = Object.entries(
+    orders.reduce((acc, o) => {
+      const st = o.status || 'new'
+      acc[st] = (acc[st] || 0) + 1
+      return acc
+    }, {})
+  ).map(([name, count]) => ({ name: STATUS_LABELS[name] || name, value: count, fill: name === 'delivered' ? '#22c55e' : name === 'new' ? '#1e3a5f' : '#b8860b' }))
+  const recentOrderAmounts = orders.slice(0, 6).map((o) => ({ order: `#${String(o.id).slice(0, 6).toUpperCase()}`, amount: orderAmount(o) }))
+
   const onFileDrop = (e) => {
     e.preventDefault()
     setDragOver(false)
@@ -133,17 +145,34 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
+      {/* Summary stat cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm">
+          <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">Total Orders</p>
+          <p className="text-2xl font-display font-bold text-navy-900 mt-1">{orders.length}</p>
+        </div>
+        <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm">
+          <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">Revenue</p>
+          <p className="text-2xl font-display font-bold text-gold-600 mt-1">₹{(totalRevenue / 1e5).toFixed(1)}L</p>
+        </div>
+        <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm">
+          <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">Recent Products</p>
+          <p className="text-2xl font-display font-bold text-navy-900 mt-1">{products.length}</p>
+        </div>
+        <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm">
+          <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">Delivered</p>
+          <p className="text-2xl font-display font-bold text-green-600 mt-1">{deliveredCount}</p>
+        </div>
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left: Inventory Upload */}
+        {/* Left: Inventory Upload (no Quick Add) */}
         <div className="lg:col-span-1 bg-white rounded-2xl border border-gray-100 overflow-hidden">
           <div className="p-5 border-b border-gray-100">
             <h2 className="text-lg font-semibold text-navy-900">Inventory Upload</h2>
           </div>
           <div className="p-5 space-y-4">
-            <div className="flex gap-3">
-              <Link to="/inventory?tab=upload" className="flex-1 py-2.5 bg-navy-900 text-white font-semibold rounded-xl text-center text-sm border-2 border-gold-400 hover:bg-navy-800">Upload Inventory</Link>
-              <Link to="/inventory?tab=quick" className="flex-1 py-2.5 bg-cream-100 border-2 border-navy-200 text-navy-900 font-semibold rounded-xl text-center text-sm hover:border-gold-400">Quick Add</Link>
-            </div>
+            <Link to="/inventory?tab=upload" className="block w-full py-3 bg-navy-900 text-white font-semibold rounded-xl text-center text-sm border-2 border-gold-400 hover:bg-navy-800">Upload Inventory</Link>
             <div
               onDragOver={(e) => { e.preventDefault(); setDragOver(true) }}
               onDragLeave={() => setDragOver(false)}
@@ -160,7 +189,7 @@ export default function Dashboard() {
               <p className="text-xs font-semibold text-navy-800 mb-2">Recent Uploads</p>
               <ul className="space-y-2">
                 {products.length === 0 ? (
-                  <li className="text-xs text-gray-400 py-2">No recent products. Use Upload or Quick Add.</li>
+                  <li className="text-xs text-gray-400 py-2">No recent products. Use Upload Inventory.</li>
                 ) : (
                   products.slice(0, 3).map((p) => (
                     <li key={p.id} className="flex items-center gap-3 py-2 border-b border-gray-50 last:border-0">
@@ -220,6 +249,51 @@ export default function Dashboard() {
                   <span className="text-xs font-medium text-navy-800">{autoSync ? 'ON' : 'OFF'}</span>
                 </div>
                 <span className="text-xs text-gray-600">Margin: +{MARGIN_PERCENT}%</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Charts row: Orders by status + Order amounts */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
+              <div className="p-4 border-b border-gray-100">
+                <h3 className="text-sm font-semibold text-navy-900">Orders by Status</h3>
+              </div>
+              <div className="p-4 h-[220px]">
+                {ordersByStatusData.length > 0 ? (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie data={ordersByStatusData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={70} label={({ name, value }) => `${name}: ${value}`}>
+                        {ordersByStatusData.map((_, i) => (
+                          <Cell key={i} fill={ordersByStatusData[i].fill} />
+                        ))}
+                      </Pie>
+                      <Tooltip formatter={(v) => [v, 'Orders']} />
+                      <Legend />
+                    </PieChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div className="h-full flex items-center justify-center text-gray-400 text-sm">No orders yet</div>
+                )}
+              </div>
+            </div>
+            <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
+              <div className="p-4 border-b border-gray-100">
+                <h3 className="text-sm font-semibold text-navy-900">Recent Order Amounts</h3>
+              </div>
+              <div className="p-4 h-[220px]">
+                {recentOrderAmounts.length > 0 ? (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={recentOrderAmounts} margin={{ top: 8, right: 8, left: 0, bottom: 24 }}>
+                      <XAxis dataKey="order" tick={{ fontSize: 10 }} />
+                      <YAxis tick={{ fontSize: 10 }} tickFormatter={(v) => `₹${(v / 1e5).toFixed(0)}L`} />
+                      <Tooltip formatter={(v) => [`₹${Number(v).toLocaleString('en-IN')}`, 'Amount']} />
+                      <Bar dataKey="amount" fill="#b8860b" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div className="h-full flex items-center justify-center text-gray-400 text-sm">No orders yet</div>
+                )}
               </div>
             </div>
           </div>
