@@ -1,5 +1,5 @@
-import { useEffect, useState, useRef, useCallback } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useEffect, useState, useCallback } from 'react'
+import { Link } from 'react-router-dom'
 import { XAxis, YAxis, Tooltip, ResponsiveContainer, Area, AreaChart, BarChart, Bar, PieChart, Pie, Cell, Legend } from 'recharts'
 import { supabase } from '../lib/supabase'
 
@@ -27,7 +27,6 @@ function formatRelativeTime(dateStr) {
 }
 
 export default function Dashboard() {
-  const navigate = useNavigate()
   const [goldRate, setGoldRate] = useState(null)
   const [goldHistory, setGoldHistory] = useState([])
   const [products, setProducts] = useState([])
@@ -36,8 +35,6 @@ export default function Dashboard() {
   const [autoSync, setAutoSync] = useState(true)
   const [goldPeriod, setGoldPeriod] = useState('24h')
   const [orderPage, setOrderPage] = useState(1)
-  const [dragOver, setDragOver] = useState(false)
-  const fileInputRef = useRef(null)
 
   const loadGold = useCallback(async () => {
     const [rateRes, historyRes] = await Promise.all([
@@ -134,13 +131,6 @@ export default function Dashboard() {
   ).map(([name, count]) => ({ name: STATUS_LABELS[name] || name, value: count, fill: name === 'delivered' ? '#22c55e' : name === 'new' ? '#1e3a5f' : '#b8860b' }))
   const recentOrderAmounts = orders.slice(0, 6).map((o) => ({ order: `#${String(o.id).slice(0, 6).toUpperCase()}`, amount: orderAmount(o) }))
 
-  const onFileDrop = (e) => {
-    e.preventDefault()
-    setDragOver(false)
-    const files = e.dataTransfer?.files || e.target?.files
-    if (files?.length) navigate('/inventory?tab=upload')
-  }
-
   if (loading) return <div className="p-8 flex items-center justify-center h-64"><div className="w-10 h-10 border-4 border-gold-500 border-t-transparent rounded-full animate-spin" /></div>
 
   return (
@@ -165,53 +155,7 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left: Inventory Upload (no Quick Add) */}
-        <div className="lg:col-span-1 bg-white rounded-2xl border border-gray-100 overflow-hidden">
-          <div className="p-5 border-b border-gray-100">
-            <h2 className="text-lg font-semibold text-navy-900">Inventory Upload</h2>
-          </div>
-          <div className="p-5 space-y-4">
-            <Link to="/inventory?tab=upload" className="block w-full py-3 bg-navy-900 text-white font-semibold rounded-xl text-center text-sm border-2 border-gold-400 hover:bg-navy-800">Upload Inventory</Link>
-            <div
-              onDragOver={(e) => { e.preventDefault(); setDragOver(true) }}
-              onDragLeave={() => setDragOver(false)}
-              onDrop={onFileDrop}
-              className={`border-2 border-dashed rounded-xl p-8 text-center transition-colors ${dragOver ? 'border-gold-400 bg-gold-50/50' : 'border-gray-200 bg-gray-50/50'}`}
-            >
-              <input ref={fileInputRef} type="file" accept=".csv,.xlsx" multiple className="hidden" onChange={onFileDrop} />
-              <button type="button" onClick={() => fileInputRef.current?.click()} className="w-full focus:outline-none">
-                <svg className="w-12 h-12 mx-auto text-gray-400 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" /></svg>
-                <p className="text-sm text-gray-600 font-medium">Drag & Drop Files Here</p>
-              </button>
-            </div>
-            <div>
-              <p className="text-xs font-semibold text-navy-800 mb-2">Recent Uploads</p>
-              <ul className="space-y-2">
-                {products.length === 0 ? (
-                  <li className="text-xs text-gray-400 py-2">No recent products. Use Upload Inventory.</li>
-                ) : (
-                  products.slice(0, 3).map((p) => (
-                    <li key={p.id} className="flex items-center gap-3 py-2 border-b border-gray-50 last:border-0">
-                      <div className="w-10 h-10 rounded-lg bg-gray-100 overflow-hidden flex-shrink-0">
-                        {p.image_url ? <img src={p.image_url} alt="" className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center text-gray-400"><svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14" /></svg></div>}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium text-navy-900 truncate">{p.name || 'Unnamed'}</p>
-                        <span className={`inline-block mt-0.5 px-2 py-0.5 rounded text-[10px] font-semibold border ${p.status === 'published' ? 'bg-gold-50 text-gold-700 border-gold-200' : 'bg-navy-900/10 text-navy-700 border-navy-200'}`}>
-                          {p.status === 'published' ? 'Completed' : 'Draft'}
-                        </span>
-                      </div>
-                    </li>
-                  ))
-                )}
-              </ul>
-            </div>
-          </div>
-        </div>
-
-        {/* Right column: Gold + Orders */}
-        <div className="lg:col-span-2 flex flex-col gap-6">
+      <div className="flex flex-col gap-6">
           {/* Live Gold Pricing */}
           <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
             <div className="p-5 border-b border-gray-100 flex items-center justify-between">
