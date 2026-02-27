@@ -1,0 +1,19 @@
+{
+  "name": "jewelshift",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "db:fix-rls": "node scripts/run-fix-rls.js",
+    "db:migrate-demo": "node scripts/run-migration-003.js",
+    "db:create-admin": "node scripts/create-admin.js",
+    "test:login": "node scripts/test-login.js",
+    "admin": "npm run dev -w @jewelshift/admin",
+    "wholesaler": "npm run dev -w @jewelshift/wholesaler",
+    "retailer": "npm run dev -w @jewelshift/retailer",
+    "customer": "npm run dev -w @jewelshift/customer",
+    "dev:all": "npx concurrently -n admin,wholesaler,retailer,customer \"npm run admin\" \"npm run wholesaler\" \"npm run retailer\" \"npm run customer\""
+  }
+}
