@@ -25,7 +25,11 @@ export default function Login() {
     }
     const { data, error: err } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
     if (err) {
-      setError(err.message || 'Login failed. Check email and password.')
+      const msg = err.message || 'Login failed.'
+      const hint = msg.toLowerCase().includes('invalid login credentials')
+        ? ' Check email and password, and confirm your email if you just signed up.'
+        : ''
+      setError(msg + hint)
       setLoading(false)
       return
     }

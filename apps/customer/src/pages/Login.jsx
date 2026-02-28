@@ -19,7 +19,11 @@ export default function Login({ storeProfile, onChangeStore }) {
     setLoading(true)
     const { data, error: err } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
     if (err) {
-      setError(err.message || 'Sign in failed.')
+      const msg = err.message || 'Sign in failed.'
+      const hint = msg.toLowerCase().includes('invalid login credentials')
+        ? ' Check email and password, and confirm your email if you just signed up.'
+        : ''
+      setError(msg + hint)
       setLoading(false)
       return
     }
